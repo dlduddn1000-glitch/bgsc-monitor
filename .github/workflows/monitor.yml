@@ -30,7 +30,7 @@ jobs:
       - name: Run monitor
         env:
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
-          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID || vars.TG_CHAT_ID || secrets.TG_CHAT_Id || secrets.CHAT_ID }}
           MIN_AMOUNT: "1000000"
           TEST_MODE: ${{ github.event.inputs.test }}
         run: python3 monitor.py
