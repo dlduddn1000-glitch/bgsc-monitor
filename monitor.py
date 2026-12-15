@@ -129,6 +129,18 @@ def load_labels():
     return labels
 
 
+def load_watch():
+    try:
+        with open(LABEL_FILE, encoding="utf-8") as f:
+            raw = json.load(f).get("_주요보유자", {})
+    except FileNotFoundError:
+        return {}
+    return {a.lower(): n for a, n in raw.items()}
+
+
+WATCH = load_watch()
+
+
 def short(addr):
     return addr[:6] + "…" + addr[-4:]
 
@@ -140,6 +152,8 @@ def who(addr, labels, deposits):
         return "소각 주소(dead)"
     if addr in labels:
         return f"🏦 {labels[addr]}"
+    if addr in WATCH:
+        return f"⭐ {WATCH[addr]}"
     if addr in deposits:
         return f"🏦 {deposits[addr]} 입금 주소"
     if is_contract(addr):
@@ -158,6 +172,10 @@ def process(events, labels, state, now):
     out = []
 
     def emit(ev, kind):
+        if ev["from"] in WATCH:
+            kind = "🚨 주요 보유자에서 나감\n" + kind
+        elif ev["to"] in WATCH:
+            kind = "⭐ 주요 보유자로 들어감\n" + kind
         ev["kind"] = kind
         ev["from_desc"] = who(ev["from"], labels, deposits)
         ev["to_desc"] = who(ev["to"], labels, deposits)
@@ -199,6 +217,8 @@ def process(events, labels, state, now):
         if fx:
             emit(ev, f"🟢 거래소 출금 ({fx}) — 개인 보관 가능성"); continue
 
+        if frm in WATCH or to in WATCH:
+            emit(ev, "↔️ 지갑 간 이동"); continue
         ev["seen"] = now
         pending.append(ev)  # 지갑 간 이동은 잠시 보류
 
