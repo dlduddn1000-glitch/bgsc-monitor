@@ -1,0 +1,33 @@
+name: BGSC backfill (소각 지갑 과거 기록)
+
+on:
+  push:
+    branches: [main]
+    paths: ["backfill.py"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bgsc-monitor
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run backfill
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID || '6810779888' }}
+        run: python3 backfill.py
+      - name: Save
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase -q || true
+          git add foundation.json
+          git diff --cached --quiet || (git commit -m "재단 관련 추정 지갑 목록" && git push)

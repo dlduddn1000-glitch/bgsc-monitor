@@ -129,16 +129,21 @@ def load_labels():
     return labels
 
 
-def load_watch():
+def _load_json(path):
     try:
-        with open(LABEL_FILE, encoding="utf-8") as f:
-            raw = json.load(f).get("_주요보유자", {})
-    except FileNotFoundError:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
         return {}
-    return {a.lower(): n for a, n in raw.items()}
 
 
-WATCH = load_watch()
+_raw = _load_json(LABEL_FILE)
+BURN_WALLETS = {a.lower(): n for a, n in _raw.get("_소각지갑", {}).items()}
+WATCH = {a.lower(): n for a, n in _raw.get("_주요보유자", {}).items()}
+WATCH.update(BURN_WALLETS)
+# 소각 지갑에 BGSC를 보낸 적 있는 지갑 = 재단 관련 추정 (backfill.py가 과거 기록으로 만든 목록)
+for a in _load_json(os.path.join(HERE, "foundation.json")):
+    WATCH.setdefault(a.lower(), "재단 관련 추정(소각 지갑에 보낸 적 있음)")
 
 
 def short(addr):
@@ -172,9 +177,9 @@ def process(events, labels, state, now):
     out = []
 
     def emit(ev, kind):
-        if ev["from"] in WATCH:
+        if ev["from"] in WATCH and ev["to"] not in BURN_WALLETS:
             kind = "🚨 주요 보유자에서 나감\n" + kind
-        elif ev["to"] in WATCH:
+        elif ev["to"] in WATCH and ev["to"] not in BURN_WALLETS:
             kind = "⭐ 주요 보유자로 들어감\n" + kind
         ev["kind"] = kind
         ev["from_desc"] = who(ev["from"], labels, deposits)
@@ -190,6 +195,11 @@ def process(events, labels, state, now):
             emit(ev, "🆕 신규 발행"); continue
         if to in (ZERO, DEAD):
             emit(ev, "🔥 소각"); continue
+        if to in BURN_WALLETS:
+            if frm not in labels and frm not in WATCH:
+                WATCH[frm] = "재단 관련 추정(소각 지갑에 보낸 적 있음)"
+                state.setdefault("foundation_new", []).append(frm)
+            emit(ev, f"🔥 소각 지갑으로 입금 ({BURN_WALLETS[to]})"); continue
 
         # 이름 없는 주소 → 거래소 핫월렛 : 입금 주소에서 모으는 이동일 가능성이 큼
         if to in labels and frm not in labels:
@@ -297,6 +307,8 @@ def save_state(state):
 def main():
     labels = load_labels()
     state = load_state()
+    for a in state.get("foundation_new", []):
+        WATCH.setdefault(a, "재단 관련 추정(소각 지갑에 보낸 적 있음)")
     latest = int(rpc("eth_blockNumber", []), 16)
     end = latest - 3  # 재정렬 대비 몇 블록 여유
 
