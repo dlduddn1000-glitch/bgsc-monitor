@@ -1,3 +1,0 @@
-2026-12-16 00:49:29
-텔레그램 400: {"ok":false,"error_code":400,"description":"Bad Request: chat not found"}
-TG_TOKEN 길이=46, TG_CHAT_ID 길이=10
