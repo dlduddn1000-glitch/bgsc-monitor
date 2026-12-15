@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: bgsc-monitor
+  group: bgsc-backfill
   cancel-in-progress: false
 
 jobs:
@@ -25,9 +25,10 @@ jobs:
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID || '6810779888' }}
         run: python3 backfill.py
       - name: Save
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
           git pull --rebase -q || true
-          git add foundation.json
+          for f in foundation.json backfill_error.txt; do [ -f "$f" ] && git add "$f"; done; true
           git diff --cached --quiet || (git commit -m "재단 관련 추정 지갑 목록" && git push)

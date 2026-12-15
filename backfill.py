@@ -80,4 +80,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as e:  # noqa: BLE001
+        with open(os.path.join(m.HERE, "backfill_error.txt"), "w", encoding="utf-8") as f:
+            f.write(str(e)[:2000])
+        raise
