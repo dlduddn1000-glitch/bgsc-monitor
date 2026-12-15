@@ -9,6 +9,7 @@ import os
 import sys
 import time
 import urllib.parse
+import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -161,9 +162,11 @@ def fmt_amount(x):
 
 # ───────── 텔레그램 ─────────
 def send(text):
-    if not TG_TOKEN or not TG_CHAT_ID:
+    if not TG_TOKEN:
         print("[텔레그램 설정 없음]\n" + text + "\n")
         return
+    if not TG_CHAT_ID:
+        raise RuntimeError("TG_CHAT_ID 미등록")
     data = urllib.parse.urlencode({
         "chat_id": TG_CHAT_ID,
         "text": text,
@@ -175,7 +178,10 @@ def send(text):
         try:
             with urllib.request.urlopen(url, data=data, timeout=20) as r:
                 if json.load(r).get("ok"):
+                    print("텔레그램 전송 성공")
                     return
+        except urllib.error.HTTPError as e:
+            print("텔레그램 전송 오류:", e.code, e.read().decode(errors="ignore")[:200])
         except Exception as e:  # noqa: BLE001
             print("텔레그램 전송 오류:", e)
         time.sleep(2 + attempt * 2)
