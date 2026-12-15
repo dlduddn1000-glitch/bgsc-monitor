@@ -1,6 +1,9 @@
 name: BGSC monitor
 
 on:
+  push:
+    branches: [main]
+    paths: ["monitor.py", "exchanges.json", ".github/workflows/**"]
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
