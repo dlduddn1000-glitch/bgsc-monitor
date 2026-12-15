@@ -36,9 +36,9 @@ jobs:
         run: python3 monitor.py
 
       - name: Save state
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
-          [ -f state.json ] || exit 0
-          git add state.json
+          git add state.json last_error.txt 2>/dev/null || true
           git diff --cached --quiet || (git commit -m "update state" && git push)

@@ -181,7 +181,10 @@ def send(text):
                     print("텔레그램 전송 성공")
                     return
         except urllib.error.HTTPError as e:
-            print("텔레그램 전송 오류:", e.code, e.read().decode(errors="ignore")[:200])
+            last = f"텔레그램 {e.code}: " + e.read().decode(errors="ignore")[:200]
+            print(last)
+            if attempt == 2:
+                raise RuntimeError(last)
         except Exception as e:  # noqa: BLE001
             print("텔레그램 전송 오류:", e)
         time.sleep(2 + attempt * 2)
@@ -282,5 +285,9 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as e:  # noqa: BLE001
-        print("오류:", e)
+        msg = str(e).replace(TG_TOKEN, "***") if TG_TOKEN else str(e)
+        print("오류:", msg)
+        with open(os.path.join(HERE, "last_error.txt"), "w", encoding="utf-8") as f:
+            f.write(datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S") + "\n" + msg + "\n"
+                    + f"TG_TOKEN 길이={len(TG_TOKEN)}, TG_CHAT_ID 길이={len(TG_CHAT_ID)}\n")
         sys.exit(1)
