@@ -225,8 +225,12 @@ def main():
         skipped = end - MAX_BLOCKS - start
         start = end - MAX_BLOCKS
 
-    if TEST_MODE:
+    if TEST_MODE or (last is None and TG_TOKEN):
         send(f"✅ {SYMBOL} 감시 봇 연결 성공\n기준: {fmt_amount(MIN_AMOUNT)}개 이상\n현재 블록: {latest:,}")
+
+    if not TG_TOKEN:
+        print("TG_TOKEN 미등록: 상태 저장 안 함")
+        return
 
     if start > end:
         print("새 블록 없음")
