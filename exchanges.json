@@ -1,23 +1,10 @@
 {
-  "_안내": "거래소 지갑 주소 목록입니다. 처음엔 널리 알려진 주소만 넣었어요. bscscan.com에서 BGSC 토큰 > Holders 탭을 열면 'Binance', 'Gate' 같은 이름표가 붙은 큰 보유 지갑이 보입니다. 그 주소를 아래 해당 거래소 목록에 추가하면 됩니다. 새 거래소는 \"이름\": [\"주소\"] 형식으로 한 줄 추가하세요.",
-  "Binance": [
-    "0x8894E0a0c962CB723c1976a4421c95949bE2D4E3",
-    "0xF977814e90dA44bFA03b6295A0616a897441aceC",
-    "0xe2fc31F816A9b94326492132018C3aEcC4a93aE1",
-    "0x3c783c21a0383057D128bae431894a5C19F9Cf06",
-    "0xdccF3B77dA55107280bd850ea519df3705D1A75a",
-    "0x5a52E96BAcdaBb82fd05763E25335261B270Efcb"
-  ],
-  "Bybit": [
-    "0xf89d7b9c864f589bbF53a82105107622B35EaA40"
-  ],
-  "OKX": [
-    "0x6cC5F688a315f3dC28A7781717a9A798a59fDA7b"
+  "_안내": "감시할 거래소 지갑 주소 목록. 주소를 더 찾으면 해당 거래소 목록에 추가하세요.",
+  "Bitget": [
+    "0x1AB4973a48dc892Cd9971ECE8e01DcC7688f8F23"
   ],
   "Gate": [
-    "0x0D0707963952f2fBA59dD06f2b425ace40b492Fe"
-  ],
-  "MEXC": [
-    "0x4982085C9e2F89F2eCb8131Eca71aFAD896e89CB"
+    "0x0D0707963952f2fBA59dD06f2b425ace40b492Fe",
+    "0xC882b111A75C0c657fC507C04FbFcD2cC984F071"
   ]
 }
