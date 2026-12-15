@@ -110,6 +110,10 @@ def is_contract(addr):
 
 
 # ───────── 라벨 / 분류 ─────────
+PENDING_WAIT = 8 * 60   # 지갑 간 이동은 이 시간(초) 동안 보류했다가, 거래소로 다시 넘어가면 '입금' 한 건으로 합침
+MAX_DEPOSITS = 3000     # 기억해 둘 거래소 입금 주소 수
+
+
 def load_labels():
     try:
         with open(LABEL_FILE, encoding="utf-8") as f:
@@ -129,35 +133,84 @@ def short(addr):
     return addr[:6] + "…" + addr[-4:]
 
 
-def describe(addr, labels):
+def who(addr, labels, deposits):
     if addr == ZERO:
         return "발행 주소(0x0)"
     if addr == DEAD:
         return "소각 주소(dead)"
     if addr in labels:
         return f"🏦 {labels[addr]}"
+    if addr in deposits:
+        return f"🏦 {deposits[addr]} 입금 주소"
     if is_contract(addr):
         return "📜 컨트랙트(DEX 풀·락업 등)"
     return "👛 개인 지갑"
 
 
-def classify(frm, to, labels):
-    fe, te = labels.get(frm), labels.get(to)
-    if frm == ZERO:
-        return "🆕 신규 발행"
-    if to in (ZERO, DEAD):
-        return "🔥 소각"
-    if fe and te:
-        return f"🔁 거래소 내부 이동 ({fe})" if fe == te else f"🔁 거래소 간 이동 ({fe} → {te})"
-    if te:
-        return f"🔴 거래소 입금 ({te}) — 매도 대기 가능성"
-    if fe:
-        return f"🟢 거래소 출금 ({fe}) — 개인 보관 가능성"
-    return "↔️ 지갑 간 이동"
-
-
 def fmt_amount(x):
     return f"{x:,.0f}"
+
+
+def process(events, labels, state, now):
+    """이벤트를 분류해 보낼 알림 목록을 돌려줌. 입금 주소 학습·보류 처리 포함."""
+    deposits = state.setdefault("deposits", {})
+    pending = state.setdefault("pending", [])
+    out = []
+
+    def emit(ev, kind):
+        ev["kind"] = kind
+        ev["from_desc"] = who(ev["from"], labels, deposits)
+        ev["to_desc"] = who(ev["to"], labels, deposits)
+        out.append(ev)
+
+    for ev in events:
+        frm, to = ev["from"], ev["to"]
+        fx = labels.get(frm) or deposits.get(frm)
+        tx = labels.get(to) or deposits.get(to)
+
+        if frm == ZERO:
+            emit(ev, "🆕 신규 발행"); continue
+        if to in (ZERO, DEAD):
+            emit(ev, "🔥 소각"); continue
+
+        # 이름 없는 주소 → 거래소 핫월렛 : 입금 주소에서 모으는 이동일 가능성이 큼
+        if to in labels and frm not in labels:
+            ex = labels[to]
+            if deposits.get(frm) == ex:
+                continue  # 이미 '입금'으로 알린 물량을 거래소가 모으는 것 → 알림 생략
+            if not is_contract(frm):
+                deposits[frm] = ex
+                merged = [p for p in pending if p["to"] == frm]
+                if merged:  # 보류 중이던 지갑 간 이동이 사실 거래소 입금이었음 → 한 건으로
+                    for p in merged:
+                        pending.remove(p)
+                        emit(p, f"🔴 거래소 입금 ({ex}) — 매도 대기 가능성")
+                    continue
+            emit(ev, f"🔴 거래소 입금 ({ex}) — 매도 대기 가능성"); continue
+
+        if fx and tx:
+            if fx == tx:
+                emit(ev, f"🔁 거래소 내부 이동 ({fx}, 콜드↔핫 등)")
+            else:
+                emit(ev, f"🔁 거래소 간 이동 ({fx} → {tx})")
+            continue
+        if tx:
+            emit(ev, f"🔴 거래소 입금 ({tx}) — 매도 대기 가능성"); continue
+        if fx:
+            emit(ev, f"🟢 거래소 출금 ({fx}) — 개인 보관 가능성"); continue
+
+        ev["seen"] = now
+        pending.append(ev)  # 지갑 간 이동은 잠시 보류
+
+    # 보류 시간이 지난 지갑 간 이동은 그대로 알림
+    for p in list(pending):
+        if now - p["seen"] >= PENDING_WAIT:
+            pending.remove(p)
+            emit(p, "↔️ 지갑 간 이동")
+
+    while len(deposits) > MAX_DEPOSITS:
+        deposits.pop(next(iter(deposits)))
+    return out
 
 
 # ───────── 텔레그램 ─────────
@@ -191,15 +244,15 @@ def send(text):
     raise RuntimeError("텔레그램 전송 실패 (토큰/채팅 ID 확인)")
 
 
-def build_message(ev, labels):
+def build_message(ev):
     t = datetime.fromtimestamp(ev["time"], KST).strftime("%m-%d %H:%M:%S")
     frm, to = ev["from"], ev["to"]
     link = lambda a: f'<a href="https://bscscan.com/address/{a}">{short(a)}</a>'  # noqa: E731
     return (
         f"🐛 <b>{SYMBOL} {fmt_amount(ev['amount'])}개 이동</b>\n"
-        f"{classify(frm, to, labels)}\n\n"
-        f"보낸 곳: {describe(frm, labels)} {link(frm)}\n"
-        f"받는 곳: {describe(to, labels)} {link(to)}\n"
+        f"{ev['kind']}\n\n"
+        f"보낸 곳: {ev['from_desc']} {link(frm)}\n"
+        f"받는 곳: {ev['to_desc']} {link(to)}\n"
         f"시각: {t} (KST)\n"
         f'<a href="https://bscscan.com/tx/{ev["tx"]}">트랜잭션 보기</a>'
     )
@@ -245,6 +298,7 @@ def main():
         print("새 블록 없음")
         return
 
+
     threshold = int(MIN_AMOUNT) * 10**DECIMALS
     events = []
     for s in range(start, end + 1, CHUNK):
@@ -261,15 +315,18 @@ def main():
                 "amount": raw / 10**DECIMALS,
                 "tx": lg["transactionHash"],
                 "block": lg["blockNumber"],
+                "idx": int(lg.get("logIndex", "0x0"), 16),
             })
 
     print(f"블록 {start:,}~{end:,} 확인, 대량 이동 {len(events)}건")
 
-    events.sort(key=lambda x: x["amount"], reverse=True)
-    shown, rest = events[:MAX_MESSAGES], events[MAX_MESSAGES:]
-    for ev in sorted(shown, key=lambda x: int(x["block"], 16)):
+    events.sort(key=lambda x: (int(x["block"], 16), x["idx"]))
+    alerts = process(events, labels, state, int(time.time()))
+    alerts.sort(key=lambda x: x["amount"], reverse=True)
+    shown, rest = alerts[:MAX_MESSAGES], alerts[MAX_MESSAGES:]
+    for ev in sorted(shown, key=lambda x: (int(x["block"], 16), x["idx"])):
         ev["time"] = block_time(ev["block"])
-        send(build_message(ev, labels))
+        send(build_message(ev))
     if rest:
         total = sum(x["amount"] for x in rest)
         send(f"…외 {len(rest)}건 더 있음 (합계 {fmt_amount(total)} {SYMBOL})")
