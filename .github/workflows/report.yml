@@ -1,0 +1,24 @@
+name: BGSC report (점검용)
+on:
+  push:
+    branches: [main]
+    paths: ["report.py"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: bgsc-report
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 report.py || echo "실패" > report.txt
+      - if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add report.txt
+          git commit -m "24시간 점검 결과" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 3; done
