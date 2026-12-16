@@ -46,9 +46,9 @@ def main():
             i += 1
             if fails % 5 == 0:
                 chunk = max(1_000, chunk // 2)
-            if fails > 400:
+            if fails > 1500:
                 raise RuntimeError(f"조회 실패가 너무 많음: {e}")
-            time.sleep(0.5)
+            time.sleep(15 if "403" in str(e) or "429" in str(e) else 1)
             continue
         for lg in logs:
             frm = "0x" + lg["topics"][1][-40:].lower()
@@ -57,8 +57,9 @@ def main():
             s["total"] += amt
             s["count"] += 1
         cur = end + 1
-        chunk = min(500_000, int(chunk * 1.3))
-        if time.time() - t0 > 100 * 60:
+        chunk = min(200_000, int(chunk * 1.2))
+        time.sleep(0.6)
+        if time.time() - t0 > 170 * 60:
             print("시간 초과 직전, 여기까지 저장")
             break
 
