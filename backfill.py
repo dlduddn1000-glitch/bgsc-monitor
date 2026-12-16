@@ -1,7 +1,6 @@
 """
-한 번만 돌리는 과거 기록 조회:
-소각 지갑으로 BGSC를 보낸 적 있는 지갑을 모두 찾아 foundation.json에 저장.
-(monitor.py가 이 지갑들을 '재단 관련 추정'으로 표시)
+소각 지갑으로 BGSC를 보낸 적 있는 지갑을 과거 기록에서 모두 찾아 foundation.json에 저장.
+공개 노드(publicnode)는 한 번에 1만 블록까지만 조회돼서 여러 번 나눠 돌림 (진행 위치를 저장해 이어서 실행).
 """
 import json
 import os
@@ -9,9 +8,13 @@ import time
 
 import monitor as m
 
+URL = "https://bsc-rpc.publicnode.com"
 START_BLOCK = 41_000_000      # BGSC 출시(2024-08-23) 이전
-MIN_TOKENS = 100_000          # 이보다 적게 보낸 지갑은 무시 (아무나 소량 보내는 경우 제외)
+STEP = 10_000                 # 노드 최대 조회 범위
+MIN_TOKENS = 100_000
+RUN_LIMIT = 150 * 60          # 한 번 실행 최대 시간(초)
 OUT = os.path.join(m.HERE, "foundation.json")
+PROG = os.path.join(m.HERE, "backfill_progress.json")
 
 
 def pad(addr):
@@ -26,64 +29,55 @@ def call(url, method, params):
 
 
 def main():
-    burn = list(m.BURN_WALLETS)
-    labels = m.load_labels()
-    rpcs = m.RPCS
-    latest = int(m.rpc("eth_blockNumber", []), 16)
-    senders = {}
-    cur, chunk, i, fails = START_BLOCK, 100_000, 0, 0
-    t0 = time.time()
-    while cur <= latest:
-        end = min(cur + chunk - 1, latest)
-        url = rpcs[i % len(rpcs)]
+    prog = m._load_json(PROG) or {"next": START_BLOCK, "senders": {}, "done": False}
+    if prog.get("done"):
+        print("이미 완료됨")
+        return
+    burn = [pad(b) for b in m.BURN_WALLETS]
+    latest = int(call(URL, "eth_blockNumber", []), 16)
+    cur, senders = prog["next"], prog["senders"]
+    t0, fails = time.time(), 0
+    while cur <= latest and time.time() - t0 < RUN_LIMIT:
+        end = min(cur + STEP - 1, latest)
         try:
-            logs = call(url, "eth_getLogs", [{
+            logs = call(URL, "eth_getLogs", [{
                 "address": m.TOKEN, "fromBlock": hex(cur), "toBlock": hex(end),
-                "topics": [m.TRANSFER_TOPIC, None, [pad(b) for b in burn]],
+                "topics": [m.TRANSFER_TOPIC, None, burn],
             }])
         except Exception as e:  # noqa: BLE001
             fails += 1
-            i += 1
-            if fails % 5 == 0:
-                chunk = max(1_000, chunk // 2)
-            if fails > 1500:
-                raise RuntimeError(f"조회 실패가 너무 많음: {e}")
-            time.sleep(15 if "403" in str(e) or "429" in str(e) else 1)
+            print("오류", cur, e)
+            time.sleep(30 if ("403" in str(e) or "429" in str(e)) else 3)
             continue
         for lg in logs:
             frm = "0x" + lg["topics"][1][-40:].lower()
-            amt = int(lg["data"], 16) / 10**m.DECIMALS
-            s = senders.setdefault(frm, {"total": 0, "count": 0})
-            s["total"] += amt
-            s["count"] += 1
+            s = senders.setdefault(frm, [0, 0])
+            s[0] += int(lg["data"], 16) / 10**m.DECIMALS
+            s[1] += 1
         cur = end + 1
-        chunk = min(200_000, int(chunk * 1.2))
-        time.sleep(0.6)
-        if time.time() - t0 > 170 * 60:
-            print("시간 초과 직전, 여기까지 저장")
-            break
+        time.sleep(0.3)
 
-    result = {
-        a: {"total": round(v["total"]), "count": v["count"]}
-        for a, v in sorted(senders.items(), key=lambda x: -x[1]["total"])
-        if v["total"] >= MIN_TOKENS and a not in labels and a not in (m.ZERO,)
-    }
+    prog["next"], prog["senders"] = cur, senders
+    labels = m.load_labels()
+    result = {a: {"total": round(v[0]), "count": v[1]}
+              for a, v in sorted(senders.items(), key=lambda x: -x[1][0])
+              if v[0] >= MIN_TOKENS and a not in labels}
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)
         f.write("\n")
-    print(f"완료: 블록 {START_BLOCK:,}~{cur - 1:,}, 보낸 지갑 {len(senders)}곳 중 {len(result)}곳 저장")
+    pct = (cur - START_BLOCK) / max(1, latest - START_BLOCK) * 100
+    print(f"진행 {pct:.1f}% (블록 {cur:,}/{latest:,}), 오류 {fails}회, 찾은 지갑 {len(result)}곳")
 
-    total = sum(v["total"] for v in result.values())
-    lines = [f"🔍 소각 지갑 과거 기록 조회 완료\n재단 관련 추정 지갑 {len(result)}곳 등록 (총 {total:,.0f} BGSC 보냄)\n"]
-    for a, v in list(result.items())[:10]:
-        lines.append(f'<a href="https://bscscan.com/address/{a}">{m.short(a)}</a> — {v["total"]:,.0f}개 ({v["count"]}회)')
-    m.send("\n".join(lines))
+    if cur > latest:
+        prog["done"] = True
+        total = sum(v["total"] for v in result.values())
+        lines = [f"🔍 소각 지갑 과거 기록 조회 완료\n재단 관련 추정 지갑 {len(result)}곳 등록 (총 {total:,.0f} BGSC 보냄)\n"]
+        for a, v in list(result.items())[:10]:
+            lines.append(f'<a href="https://bscscan.com/address/{a}">{m.short(a)}</a> — {v["total"]:,.0f}개 ({v["count"]}회)')
+        m.send("\n".join(lines))
+    with open(PROG, "w", encoding="utf-8") as f:
+        json.dump(prog, f)
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except Exception as e:  # noqa: BLE001
-        with open(os.path.join(m.HERE, "backfill_error.txt"), "w", encoding="utf-8") as f:
-            f.write(str(e)[:2000])
-        raise
+    main()

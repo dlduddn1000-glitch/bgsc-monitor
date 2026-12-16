@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths: ["backfill.py"]
   workflow_dispatch:
+  schedule:
+    - cron: "17 */3 * * *"
 
 permissions:
   contents: write
@@ -16,7 +18,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 170
     steps:
       - uses: actions/checkout@v4
       - name: Run backfill
@@ -29,6 +31,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
-          git pull --rebase -q || true
-          for f in foundation.json backfill_error.txt; do [ -f "$f" ] && git add "$f"; done; true
-          git diff --cached --quiet || (git commit -m "재단 관련 추정 지갑 목록" && git push)
+          for f in foundation.json backfill_progress.json; do [ -f "$f" ] && git add "$f"; done; true
+          git diff --cached --quiet && exit 0
+          git commit -qm "재단 관련 추정 지갑 목록"
+          for i in 1 2 3 4 5; do git pull --rebase -q && git push && break; sleep 5; done

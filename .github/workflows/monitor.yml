@@ -41,5 +41,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
           for f in state.json last_error.txt; do [ -f "$f" ] && git add "$f"; done; true
-          git diff --cached --quiet || (git commit -m "update state" && git push)
+          git diff --cached --quiet && exit 0
+          git commit -qm "update state"
+          for i in 1 2 3 4 5; do git pull --rebase -q && git push && break; sleep 5; done
 # rerun 1797349915
