@@ -1,8 +1,18 @@
 {
-  "last_block": 139776368,
-  "updated_kst": "2026-12-17 09:21:35",
+  "last_block": 139785220,
+  "updated_kst": "2026-12-17 10:28:00",
   "deposits": {
     "0x142630b9888311a9719a5d8436a7e04c86cb7011": "Gate"
   },
-  "pending": []
+  "pending": [
+    {
+      "from": "0xfdd61131fcbd331e20e91d475af067f084160643",
+      "to": "0xed9ab5bc05a0152b9dc2f7902e8369af7bc18771",
+      "amount": 1885989.95,
+      "tx": "0xda183e4d3850bfd4615a9a913f256f99efa8540d8c1a1e2e5cf126c94132a9ff",
+      "block": "0x854d1f9",
+      "idx": 285,
+      "seen": 1797470880
+    }
+  ]
 }
