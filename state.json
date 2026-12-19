@@ -1,47 +1,10 @@
 {
-  "last_block": 140161845,
-  "updated_kst": "2026-12-19 09:33:57",
+  "last_block": 140169955,
+  "updated_kst": "2026-12-19 10:34:50",
   "deposits": {
     "0x142630b9888311a9719a5d8436a7e04c86cb7011": "Gate",
     "0xeb419f455fd75664401151fdcc1a62f13cea5f2b": "Gate",
     "0x9151b33fb92961f38811cef9e3b5a2bfe48dc45a": "Gate"
   },
-  "pending": [
-    {
-      "from": "0x8f23767ce59addbf29c16136fa6ba462f2080cb4",
-      "to": "0xed9ab5bc05a0152b9dc2f7902e8369af7bc18771",
-      "amount": 1532231.92731,
-      "tx": "0x5444599da5a22b093324a4ab15966760f820e13bbd84b560c6feaa4a3e6e7439",
-      "block": "0x85ab1b9",
-      "idx": 337,
-      "seen": 1797640435
-    },
-    {
-      "from": "0x76a46e3a52939bc9d513588d0e0b484cb51ee0e5",
-      "to": "0xed9ab5bc05a0152b9dc2f7902e8369af7bc18771",
-      "amount": 1257130.08688,
-      "tx": "0x5aedf138e294e04051fa7ca986986f59c97e0db8ae156dcb2ea9d987fdf91926",
-      "block": "0x85ab1b9",
-      "idx": 338,
-      "seen": 1797640435
-    },
-    {
-      "from": "0xeb921321c9d90ad2e6bbdca95c2c90692358981f",
-      "to": "0xed9ab5bc05a0152b9dc2f7902e8369af7bc18771",
-      "amount": 1203323.18,
-      "tx": "0x447d28670bbcb73b60edc7620fbd84e9b540635ebec888bb8cc29a132c009cf4",
-      "block": "0x85ab280",
-      "idx": 44,
-      "seen": 1797640435
-    },
-    {
-      "from": "0xc8e4d2ea22285a04fa3ed5636573377124e82e2e",
-      "to": "0xed9ab5bc05a0152b9dc2f7902e8369af7bc18771",
-      "amount": 9999685.18,
-      "tx": "0x45924ad6454433a37481033dfcaad3fdc9f1b99bad947d0b3848bfe4d903091f",
-      "block": "0x85ab2c7",
-      "idx": 56,
-      "seen": 1797640435
-    }
-  ]
+  "pending": []
 }
