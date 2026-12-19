@@ -1,10 +1,11 @@
 {
-  "last_block": 140181273,
-  "updated_kst": "2026-12-19 11:59:40",
+  "last_block": 140186567,
+  "updated_kst": "2026-12-19 12:39:26",
   "deposits": {
     "0x142630b9888311a9719a5d8436a7e04c86cb7011": "Gate",
     "0xeb419f455fd75664401151fdcc1a62f13cea5f2b": "Gate",
-    "0x9151b33fb92961f38811cef9e3b5a2bfe48dc45a": "Gate"
+    "0x9151b33fb92961f38811cef9e3b5a2bfe48dc45a": "Gate",
+    "0x0389540b4a8f51cbe54fbadcfd9c08828d55bf4d": "Gate"
   },
   "pending": []
 }
